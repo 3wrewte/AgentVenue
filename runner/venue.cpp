@@ -16,6 +16,8 @@ void RealVenue::reset(std::unordered_map<AccountId_t, AccountState> init_states)
     checker.open.clear();
     source.clear();
     stats = MarketStats{};
+    last_tick = TickEvent{};
+    have_tick = false;
     next_seq = 1;
     if (trades) trades->reset();
     if (ticks)  ticks->reset();
@@ -40,7 +42,9 @@ VenueEvents RealVenue::comb() {
     if (ticks)  ticks->record(tick_events);
 
     if (!tick_events.empty()) {
-        const TickEvent& tk = tick_events.back();
+        last_tick = tick_events.back();
+        have_tick = true;
+        const TickEvent& tk = last_tick;
         stats.last_price   = tk.last_price;
         stats.last_qty     = tk.last_qty;
         stats.trade_count  = tk.trade_count;
@@ -66,6 +70,7 @@ void RealVenue::finish() {
 }
 
 VenueView RealVenue::view() const {
+    if (have_tick) return build_venue_view(last_tick, sym);
     return build_venue_view(engine->idvol, stats, sym);
 }
 

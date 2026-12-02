@@ -18,6 +18,32 @@ void configure(SimEngine& e, uint64_t ticks, size_t agents, uint64_t seed) {
 }
 } // namespace
 
+TEST_CASE("venue view carries all snapshot levels") {
+    TickEvent t{};
+    t.bid_price = {100, 99, 98, 97, 96};
+    t.bid_qty   = {10, 20, 30, 40, 50};
+    t.ask_price = {101, 102, 103, 104, 105};
+    t.ask_qty   = {11, 21, 31, 41, 51};
+    t.last_price = 100;
+    t.last_qty = 7;
+    t.trade_count = 3;
+    t.total_volume = 21;
+
+    const VenueView v = build_venue_view(t, 1);
+    CHECK(v.bid_price == 100);
+    CHECK(v.ask_price == 101);
+    CHECK(v.bid_qty == 10);
+    CHECK(v.ask_qty == 11);
+    for (size_t i = 0; i < DEPTH; ++i) {
+        CHECK(v.bids[i].price == t.bid_price[i]);
+        CHECK(v.bids[i].qty == t.bid_qty[i]);
+        CHECK(v.asks[i].price == t.ask_price[i]);
+        CHECK(v.asks[i].qty == t.ask_qty[i]);
+    }
+    CHECK(v.trade_count == 3);
+    CHECK(v.total_volume == 21);
+}
+
 TEST_CASE("simulation is deterministic for a fixed seed") {
     SimEngine a;
     configure(a, 200, 20, 7);

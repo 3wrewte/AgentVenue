@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <cstddef>
 #include <memory>
@@ -53,7 +54,30 @@ inline bool transfer_cash_same_account(AccountId_t account, uint64_t cash,
     return true;
 }
 
-// Build a MarketView entry for one real core's current book.
+// Build a MarketView entry from the core's latest N-level TickEvent snapshot.
+inline VenueView build_venue_view(const TickEvent& tick, Sym_t sym) {
+    VenueView v;
+    v.sym = sym;
+
+    const size_t levels = std::min(DEPTH, SNAPSHOT_LEVELS);
+    for (size_t i = 0; i < levels; ++i) {
+        v.bids[i] = LevelView{tick.bid_price[i], tick.bid_qty[i]};
+        v.asks[i] = LevelView{tick.ask_price[i], tick.ask_qty[i]};
+    }
+
+    v.bid_price  = tick.bid_price[0];
+    v.bid_qty    = tick.bid_qty[0];
+    v.ask_price  = tick.ask_price[0];
+    v.ask_qty    = tick.ask_qty[0];
+    v.last_price = tick.last_price;
+    v.last_qty   = tick.last_qty;
+    v.trade_count  = tick.trade_count;
+    v.total_volume = tick.total_volume;
+    return v;
+}
+
+// Fallback built directly from the live IdVolMap (used before the first tick
+// snapshot arrives).
 inline VenueView build_venue_view(IdVolMap& idvol, const MarketStats& stats, Sym_t sym) {
     VenueView v;
     v.sym = sym;
@@ -107,6 +131,8 @@ struct RealVenue {
     Checker        checker;
     AgentOrderSource source;
     MarketStats    stats;
+    TickEvent      last_tick{};
+    bool           have_tick = false;
     uint64_t       next_seq = 1;
 
     std::unique_ptr<TradeStreamToCSV> trades;
